@@ -53,6 +53,8 @@ export function useSmoothedLightshowState(state: LightshowState) {
           ),
           pitchClass: target.pitchClass ?? -1,
           pitchHeight: target.pitchHeight ?? 0.5,
+          hexBloomColor: target.hexBloomColor,
+          logoColor: target.logoColor ?? "blue",
           beat: false,
           effect: target.effect,
           design: target.design,

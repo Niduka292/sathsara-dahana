@@ -1,4 +1,6 @@
-export type LightshowDesign = "radial" | "grid" | "storm";
+export type LightshowDesign = "radial" | "grid" | "storm" | "logo";
+
+export type LogoPlasmaColor = "blue" | "red" | "orange";
 
 export type LightshowEffect =
   | "portal"
@@ -21,6 +23,7 @@ export interface LightshowState {
   active: boolean;
   updatedAt: number;
   hexBloomColor?: string;
+  logoColor?: LogoPlasmaColor;
 }
 
 export interface LightshowMeta {
@@ -41,6 +44,7 @@ export const DEFAULT_LIGHTSHOW_STATE: LightshowState = {
   active: false,
   updatedAt: 0,
   hexBloomColor: "#FF6010",
+  logoColor: "blue",
 };
 
 export interface DesignPalette {
@@ -69,25 +73,45 @@ export const DESIGN_PALETTES: Record<LightshowDesign, DesignPalette> = {
     accent: "#FFFBE0",
     background: "#000000",
   },
+  logo: {
+    primary: "#3B82F6",
+    secondary: "#1E3A8A",
+    accent: "#FFFFFF",
+    background: "#000000",
+  },
 };
 
-export type OperatorDesignLabel = "Supernova" | "Hex Bloom" | "Plasma Veins";
+export type OperatorDesignLabel =
+  | "Supernova"
+  | "Hex Bloom"
+  | "Plasma Veins"
+  | "Sathsara Logo";
 
 export const OPERATOR_DESIGN_TO_STATE: Record<OperatorDesignLabel, LightshowDesign> = {
   "Supernova": "radial",
   "Hex Bloom": "grid",
   "Plasma Veins": "storm",
+  "Sathsara Logo": "logo",
 };
 
 export const STATE_DESIGN_TO_OPERATOR: Record<LightshowDesign, OperatorDesignLabel> = {
   radial: "Supernova",
   grid: "Hex Bloom",
   storm: "Plasma Veins",
+  logo: "Sathsara Logo",
 };
 
 export function normalizeDesign(value: unknown): LightshowDesign {
-  if (value === "radial" || value === "grid" || value === "storm") {
+  if (
+    value === "radial" ||
+    value === "grid" ||
+    value === "storm" ||
+    value === "logo"
+  ) {
     return value;
+  }
+  if (value === "dahana" || value === "sathsara") {
+    return "logo";
   }
   if (
     value === "romance" ||

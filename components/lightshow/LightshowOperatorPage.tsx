@@ -14,7 +14,7 @@ import {
 import { useHasMounted } from "@/hooks/useHasMounted";
 import { useLightshowState } from "@/hooks/useLightshowState";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import type { LightshowDesign } from "@/lib/lightshow/types";
+import type { LightshowDesign, LogoPlasmaColor } from "@/lib/lightshow/types";
 
 const OPERATOR_PIN = process.env.NEXT_PUBLIC_OPERATOR_PIN ?? "4242";
 
@@ -40,12 +40,19 @@ export default function LightshowOperatorPage() {
   const [audioError, setAudioError] = useState<string | null>(null);
   const [bpm, setBpm] = useState(120);
   const [hexBloomColor, setHexBloomColor] = useState<string>(state.hexBloomColor ?? "#FF6010");
+  const [logoColor, setLogoColor] = useState<LogoPlasmaColor>(state.logoColor ?? "blue");
 
   useEffect(() => {
     if (state.hexBloomColor) {
       setHexBloomColor(state.hexBloomColor);
     }
   }, [state.hexBloomColor]);
+
+  useEffect(() => {
+    if (state.logoColor) {
+      setLogoColor(state.logoColor);
+    }
+  }, [state.logoColor]);
 
   // Audio Input / Line-In state
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
@@ -95,16 +102,19 @@ export default function LightshowOperatorPage() {
       design?: LightshowDesign;
       active?: boolean;
       hexBloomColor?: string;
+      logoColor?: LogoPlasmaColor;
     }) => {
       const nextDesign = partial.design ?? design;
       const nextActive = partial.active ?? active;
       const nextColor = partial.hexBloomColor ?? hexBloomColor;
+      const nextLogoColor = partial.logoColor ?? logoColor;
       const currentEnergy = manualMode ? manualEnergy : audioEnergy;
 
       await writeLightshowState({
         design: nextDesign,
         active: nextActive,
         hexBloomColor: nextColor,
+        logoColor: nextLogoColor,
         effect: nextActive ? "portal" : "idle",
         energy: currentEnergy,
         bassEnergy,
@@ -115,7 +125,7 @@ export default function LightshowOperatorPage() {
         pitchHeight,
       });
     },
-    [active, audioEnergy, bassEnergy, design, hexBloomColor, leftEnergy, manualEnergy, manualMode, pitchClass, pitchHeight, rightEnergy],
+    [active, audioEnergy, bassEnergy, design, hexBloomColor, leftEnergy, logoColor, manualEnergy, manualMode, pitchClass, pitchHeight, rightEnergy],
   );
 
   if (!authenticated) {
@@ -170,6 +180,7 @@ export default function LightshowOperatorPage() {
     design,
     active,
     hexBloomColor,
+    logoColor,
     energy: manualMode ? manualEnergy : audioEnergy,
     bassEnergy,
     leftEnergy: manualMode ? manualEnergy : leftEnergy,
@@ -206,6 +217,11 @@ export default function LightshowOperatorPage() {
             onHexBloomColorChange={(nextColor) => {
               setHexBloomColor(nextColor);
               void syncState({ hexBloomColor: nextColor });
+            }}
+            logoColor={logoColor}
+            onLogoColorChange={(nextLogoColor) => {
+              setLogoColor(nextLogoColor);
+              void syncState({ logoColor: nextLogoColor });
             }}
             onDesignChange={(nextDesign) => {
               setDesign(nextDesign);
@@ -262,6 +278,7 @@ export default function LightshowOperatorPage() {
         enabled={authenticated}
         design={design}
         hexBloomColor={hexBloomColor}
+        logoColor={logoColor}
         manualEnergy={manualEnergy}
         manualMode={manualMode}
         active={active}

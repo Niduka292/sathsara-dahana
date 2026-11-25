@@ -90,17 +90,36 @@ export default function AudienceExperience({
       const palette = { ...DESIGN_PALETTES[liveState.design] };
       if (liveState.design === "grid" && liveState.hexBloomColor) {
         palette.primary = liveState.hexBloomColor;
+      } else if (liveState.design === "logo") {
+        palette.primary =
+          liveState.logoColor === "red"
+            ? "#EF4444"
+            : liveState.logoColor === "orange"
+              ? "#FF6010"
+              : "#3B82F6";
+        palette.secondary =
+          liveState.logoColor === "red"
+            ? "#7F1D1D"
+            : liveState.logoColor === "orange"
+              ? "#7C2D12"
+              : "#1E3A8A";
       }
       applyDesignCssVariables(container, palette);
     }
-  }, [liveState.design, liveState.hexBloomColor]);
+  }, [liveState.design, liveState.hexBloomColor, liveState.logoColor]);
 
   const labelGlow =
     liveState.design === "radial"
       ? "0 0 18px rgba(157, 78, 221, 0.65)"
       : liveState.design === "grid"
         ? `0 0 18px ${liveState.hexBloomColor || "#FF6010"}88`
-        : "0 0 18px rgba(29, 158, 117, 0.55)";
+        : liveState.design === "logo"
+          ? liveState.logoColor === "red"
+            ? "0 0 18px rgba(239, 68, 68, 0.7)"
+            : liveState.logoColor === "orange"
+              ? "0 0 18px rgba(255, 96, 16, 0.7)"
+              : "0 0 18px rgba(59, 130, 246, 0.7)"
+          : "0 0 18px rgba(29, 158, 117, 0.55)";
 
   return (
     <div
@@ -116,6 +135,7 @@ export default function AudienceExperience({
         reducedMotion={reducedMotion}
         active={liveState.active}
         hexBloomColor={liveState.hexBloomColor}
+        logoColor={liveState.logoColor}
       />
 
       <div className="absolute inset-0 flex items-center justify-center">
@@ -133,6 +153,7 @@ export default function AudienceExperience({
             active={liveState.active}
             reducedMotion={reducedMotion}
             hexBloomColor={liveState.hexBloomColor}
+            logoColor={liveState.logoColor}
           />
         </div>
       </div>

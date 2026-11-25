@@ -5,12 +5,13 @@ import {
   useBeatDetection,
   type AudioInputDevice,
 } from "@/hooks/useBeatDetection";
-import type { LightshowDesign } from "@/lib/lightshow/types";
+import type { LightshowDesign, LogoPlasmaColor } from "@/lib/lightshow/types";
 
 interface BeatDetectorProps {
   enabled: boolean;
   design: LightshowDesign;
   hexBloomColor?: string;
+  logoColor?: LogoPlasmaColor;
   manualEnergy: number;
   manualMode: boolean;
   active: boolean;
@@ -39,6 +40,7 @@ export default function BeatDetector({
   enabled,
   design,
   hexBloomColor,
+  logoColor,
   manualEnergy,
   manualMode,
   active,
@@ -66,6 +68,7 @@ export default function BeatDetector({
     enabled,
     design,
     hexBloomColor,
+    logoColor,
     manualEnergy,
     manualMode,
     active,

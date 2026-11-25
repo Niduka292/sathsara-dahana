@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { applyDesignCssVariables, interpolateDesignPalette } from "@/lib/lightshow/design";
-import { DESIGN_PALETTES, type LightshowDesign } from "@/lib/lightshow/types";
+import {
+  DESIGN_PALETTES,
+  type LightshowDesign,
+  type LogoPlasmaColor,
+} from "@/lib/lightshow/types";
 
 interface ShowBackgroundProps {
   design: LightshowDesign;
@@ -10,6 +14,7 @@ interface ShowBackgroundProps {
   reducedMotion: boolean;
   active: boolean;
   hexBloomColor?: string;
+  logoColor?: LogoPlasmaColor;
 }
 
 export default function ShowBackground({
@@ -18,6 +23,7 @@ export default function ShowBackground({
   reducedMotion,
   active,
   hexBloomColor,
+  logoColor = "blue",
 }: ShowBackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const previousDesignRef = useRef(design);
@@ -33,6 +39,19 @@ export default function ShowBackground({
       const p = { ...DESIGN_PALETTES[d] };
       if (d === "grid" && hexBloomColor) {
         p.primary = hexBloomColor;
+      } else if (d === "logo") {
+        p.primary =
+          logoColor === "red"
+            ? "#EF4444"
+            : logoColor === "orange"
+              ? "#FF6010"
+              : "#3B82F6";
+        p.secondary =
+          logoColor === "red"
+            ? "#7F1D1D"
+            : logoColor === "orange"
+              ? "#7C2D12"
+              : "#1E3A8A";
       }
       return p;
     };
@@ -51,6 +70,13 @@ export default function ShowBackground({
       const baseInterpolated = interpolateDesignPalette(fromDesign, toDesign, progress);
       if (toDesign === "grid" && hexBloomColor) {
         baseInterpolated.primary = hexBloomColor;
+      } else if (toDesign === "logo") {
+        baseInterpolated.primary =
+          logoColor === "red"
+            ? "#EF4444"
+            : logoColor === "orange"
+              ? "#FF6010"
+              : "#3B82F6";
       }
       applyDesignCssVariables(container, baseInterpolated);
 
@@ -63,7 +89,7 @@ export default function ShowBackground({
 
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [design, hexBloomColor, reducedMotion]);
+  }, [design, hexBloomColor, logoColor, reducedMotion]);
 
   const wash = active ? Math.min(0.22, energy / 400) : 0;
 

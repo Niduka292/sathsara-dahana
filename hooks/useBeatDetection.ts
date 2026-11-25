@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ref, set } from "firebase/database";
 import { getDb, LIGHTSHOW_STATE_PATH } from "@/lib/firebase";
 import { estimatePitch } from "@/lib/lightshow/pitch";
-import type { LightshowDesign, LightshowEffect, LightshowState } from "@/lib/lightshow/types";
+import type {
+  LightshowDesign,
+  LightshowEffect,
+  LightshowState,
+  LogoPlasmaColor,
+} from "@/lib/lightshow/types";
 
 export interface AudioInputDevice {
   deviceId: string;
@@ -16,6 +21,7 @@ interface BeatDetectionOptions {
   enabled: boolean;
   design: LightshowDesign;
   hexBloomColor?: string;
+  logoColor?: LogoPlasmaColor;
   manualEnergy: number;
   manualMode: boolean;
   active: boolean;
@@ -292,6 +298,7 @@ export function useBeatDetection(options: BeatDetectionOptions): BeatDetectionRe
       active,
       updatedAt: now,
       ...(current.hexBloomColor ? { hexBloomColor: current.hexBloomColor } : {}),
+      ...(current.logoColor ? { logoColor: current.logoColor } : {}),
     };
 
     void set(ref(getDb(), LIGHTSHOW_STATE_PATH), payload);
@@ -664,6 +671,7 @@ export async function writeLightshowState(partial: Partial<LightshowState>) {
     active: partial.active ?? false,
     updatedAt: Date.now(),
     ...(partial.hexBloomColor ? { hexBloomColor: partial.hexBloomColor } : {}),
+    ...(partial.logoColor ? { logoColor: partial.logoColor } : {}),
   });
 }
 

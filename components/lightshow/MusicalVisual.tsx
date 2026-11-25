@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import DahanaLogo from "@/assets/dahana-logo-no-bg.png";
 import {
   chaseValue,
   liveAmplitude,
   normalizeVisualEnergy,
 } from "@/lib/lightshow/visualEnergy";
 import { hexToRgb } from "@/lib/lightshow/design";
-import type { LightshowDesign } from "@/lib/lightshow/types";
+import type { LightshowDesign, LogoPlasmaColor } from "@/lib/lightshow/types";
 
 interface MusicalVisualProps {
   design: LightshowDesign;
@@ -22,6 +23,7 @@ interface MusicalVisualProps {
   active: boolean;
   reducedMotion: boolean;
   hexBloomColor?: string;
+  logoColor?: LogoPlasmaColor;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -35,6 +37,17 @@ interface VeinSegment {
   armIndex: number;
   parentIdx: number;   // -1 for root arms
   childIndices: number[];
+}
+
+interface LogoVeinSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  dist: number;      // 0..1 normalized radial distance from center
+  depth: number;     // 1..7 radial depth layer
+  armIndex: number;  // 0..ROOT_ARMS-1 radial sector
+  isEdge: boolean;
 }
 
 interface HexCell {
@@ -167,6 +180,71 @@ function veinColor(charge: number, pitchHeight: number): string {
   return veinColorTable[ci][pi];
 }
 
+// Logo plasma color — quantized lookup tables for Blue, Red, and Orange options
+const logoRedColorTable: string[][] = (() => {
+  const table: string[][] = [];
+  for (let ci = 0; ci <= VEIN_STEPS; ci++) {
+    const c = ci / VEIN_STEPS;
+    const row: string[] = [];
+    for (let pi = 0; pi <= VEIN_STEPS; pi++) {
+      const warmth = 1 - pi / VEIN_STEPS;
+      let r: number, g: number, b: number;
+      if (c < 0.5) {
+        const t = c / 0.5;
+        r = Math.round(lerp(90, 255, t));
+        g = Math.round(lerp(0, lerp(45, 15, warmth), t));
+        b = Math.round(lerp(15, lerp(70, 30, warmth), t));
+      } else {
+        const t = (c - 0.5) / 0.5;
+        r = 255;
+        g = Math.round(lerp(lerp(45, 15, warmth), 240, t));
+        b = Math.round(lerp(lerp(70, 30, warmth), 245, t));
+      }
+      row.push(`rgb(${clamp(r, 0, 255)},${clamp(g, 0, 255)},${clamp(b, 0, 255)})`);
+    }
+    table.push(row);
+  }
+  return table;
+})();
+
+const logoOrangeColorTable: string[][] = (() => {
+  const table: string[][] = [];
+  for (let ci = 0; ci <= VEIN_STEPS; ci++) {
+    const c = ci / VEIN_STEPS;
+    const row: string[] = [];
+    for (let pi = 0; pi <= VEIN_STEPS; pi++) {
+      const warmth = 1 - pi / VEIN_STEPS;
+      let r: number, g: number, b: number;
+      if (c < 0.5) {
+        const t = c / 0.5;
+        r = Math.round(lerp(110, 255, t));
+        g = Math.round(lerp(28, lerp(120, 85, warmth), t));
+        b = Math.round(lerp(0, 16, t));
+      } else {
+        const t = (c - 0.5) / 0.5;
+        r = 255;
+        g = Math.round(lerp(lerp(120, 85, warmth), 245, t));
+        b = Math.round(lerp(16, 225, t));
+      }
+      row.push(`rgb(${clamp(r, 0, 255)},${clamp(g, 0, 255)},${clamp(b, 0, 255)})`);
+    }
+    table.push(row);
+  }
+  return table;
+})();
+
+function logoPlasmaColor(
+  charge: number,
+  pitchHeight: number,
+  colorMode: LogoPlasmaColor,
+): string {
+  const ci = Math.round(clamp(charge, 0, 1) * VEIN_STEPS);
+  const pi = Math.round(clamp(pitchHeight, 0, 1) * VEIN_STEPS);
+  if (colorMode === "red") return logoRedColorTable[ci][pi];
+  if (colorMode === "orange") return logoOrangeColorTable[ci][pi];
+  return veinColorTable[ci][pi];
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Geometry builders — run once on resize
 // ─────────────────────────────────────────────────────────────────────────────
@@ -281,6 +359,7 @@ export default function MusicalVisual({
   active,
   reducedMotion,
   hexBloomColor,
+  logoColor,
 }: MusicalVisualProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef({
@@ -296,6 +375,7 @@ export default function MusicalVisual({
     active,
     reducedMotion,
     hexBloomColor: hexBloomColor ?? "#FF6010",
+    logoColor: logoColor ?? "blue",
   });
   propsRef.current = {
     design,
@@ -310,6 +390,7 @@ export default function MusicalVisual({
     active,
     reducedMotion,
     hexBloomColor: hexBloomColor ?? "#FF6010",
+    logoColor: logoColor ?? "blue",
   };
 
   useEffect(() => {
@@ -324,6 +405,115 @@ export default function MusicalVisual({
     let rootSegIndices: number[] = [];
     let segCharge = new Float32Array(0);
     let hexR = 0;
+
+    // ── Sathsara Dahana Logo radial plasma geometry ──────────────────────────
+    let logoSegs: LogoVeinSegment[] = [];
+    let logoMaskCanvas: HTMLCanvasElement | null = null;
+    let logoWorkCanvas: HTMLCanvasElement | null = null;
+    let logoBox = { x: 0, y: 0, w: 0, h: 0, maxR: 1 };
+    const logoArmCharges = new Float32Array(ROOT_ARMS);
+    const logoImg = new Image();
+    let logoLoaded = false;
+
+    const rebuildLogoGeometry = (w: number, h: number) => {
+      if (!logoLoaded || w <= 0 || h <= 0) return;
+
+      const aspect = (logoImg.naturalWidth || 406) / (logoImg.naturalHeight || 364);
+      const maxW = w * 0.82;
+      const maxH = h * 0.72;
+      let lw = maxW;
+      let lh = lw / aspect;
+      if (lh > maxH) {
+        lh = maxH;
+        lw = lh * aspect;
+      }
+      lw = Math.max(40, Math.round(lw));
+      lh = Math.max(40, Math.round(lh));
+      const lx = Math.round((w - lw) / 2);
+      const ly = Math.round((h - lh) / 2);
+      const maxR = Math.sqrt((lw / 2) * (lw / 2) + (lh / 2) * (lh / 2));
+      logoBox = { x: lx, y: ly, w: lw, h: lh, maxR: Math.max(1, maxR) };
+
+      if (!logoMaskCanvas) {
+        logoMaskCanvas = document.createElement("canvas");
+      }
+      if (!logoWorkCanvas) {
+        logoWorkCanvas = document.createElement("canvas");
+      }
+      logoMaskCanvas.width = lw;
+      logoMaskCanvas.height = lh;
+      logoWorkCanvas.width = lw;
+      logoWorkCanvas.height = lh;
+
+      const maskCtx = logoMaskCanvas.getContext("2d");
+      if (!maskCtx) return;
+      maskCtx.clearRect(0, 0, lw, lh);
+      maskCtx.drawImage(logoImg, 0, 0, lw, lh);
+
+      const imgData = maskCtx.getImageData(0, 0, lw, lh).data;
+      const nextLogoSegs: LogoVeinSegment[] = [];
+      const step = Math.max(3, Math.round(Math.min(lw, lh) / 72));
+      const cx = lw / 2;
+      const cy = lh / 2;
+
+      const alphaAt = (px: number, py: number) => {
+        if (px < 0 || py < 0 || px >= lw || py >= lh) return 0;
+        return imgData[(py * lw + px) * 4 + 3];
+      };
+
+      for (let py = step; py < lh - step; py += step) {
+        for (let px = step; px < lw - step; px += step) {
+          const a = alphaAt(px, py);
+          if (a < 55) continue;
+
+          const dx = px - cx;
+          const dy = py - cy;
+          const dist = clamp(Math.sqrt(dx * dx + dy * dy) / (maxR * 0.92), 0, 1);
+          const depth = clamp(Math.floor(dist * 6) + 1, 1, 7);
+          const angle = (Math.atan2(dy, dx) + Math.PI * 2) % (Math.PI * 2);
+          const armIndex = Math.floor((angle / (Math.PI * 2)) * ROOT_ARMS) % ROOT_ARMS;
+
+          const aRight = alphaAt(px + step, py);
+          const aDown = alphaAt(px, py + step);
+          const aLeft = alphaAt(px - step, py);
+          const aUp = alphaAt(px, py - step);
+          const isEdge = aRight < 55 || aDown < 55 || aLeft < 55 || aUp < 55;
+
+          if (aRight >= 55) {
+            nextLogoSegs.push({
+              x1: lx + px,
+              y1: ly + py,
+              x2: lx + px + step,
+              y2: ly + py,
+              dist,
+              depth,
+              armIndex,
+              isEdge,
+            });
+          }
+          if (aDown >= 55) {
+            nextLogoSegs.push({
+              x1: lx + px,
+              y1: ly + py,
+              x2: lx + px,
+              y2: ly + py + step,
+              dist,
+              depth,
+              armIndex,
+              isEdge,
+            });
+          }
+        }
+      }
+
+      logoSegs = nextLogoSegs;
+    };
+
+    logoImg.onload = () => {
+      logoLoaded = true;
+      rebuildLogoGeometry(canvas.clientWidth, canvas.clientHeight);
+    };
+    logoImg.src = DahanaLogo.src;
 
     // ── hex bloom dynamic color cache ────────────────────────────────────────
     let cachedHexColor = "";
@@ -346,6 +536,7 @@ export default function MusicalVisual({
       rootSegIndices = veinSegs.map((s, i) => s.depth === 1 ? i : -1).filter(i => i >= 0);
       segCharge = new Float32Array(veinSegs.length);
       hexR = Math.min(w, h) / HEX_SIZE_DIV;
+      rebuildLogoGeometry(w, h);
     };
 
     const resize = () => {
@@ -627,6 +818,156 @@ export default function MusicalVisual({
       }
     };
 
+    // ── DRAW: Sathsara Dahana Logo (Symmetrically Radial like Hex Bloom) ──────
+    const drawSathsaraLogo = (
+      w: number,
+      h: number,
+      amp: number,
+      bass: number,
+      pH: number,
+      leftAmp: number,
+      rightAmp: number,
+      colorMode: LogoPlasmaColor,
+    ) => {
+      const targetHex =
+        colorMode === "red"
+          ? "#EF4444"
+          : colorMode === "orange"
+            ? "#FF6010"
+            : "#3B82F6";
+      ensureHexColorTable(targetHex);
+
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+
+      const breathe = Math.sin(time * 1.1) * 0.04;
+      const symmetricAmp = (leftAmp + rightAmp) * 0.325 + amp * 0.35;
+      const totalEnergy = clamp(symmetricAmp + bass * 0.35 + breathe, 0, 1);
+
+      const cx = w / 2;
+      const cy = h / 2;
+
+      // Symmetrical 360° radial bloom masked inside the Sathsara Dahana logo silhouette
+      if (logoLoaded && logoMaskCanvas && logoWorkCanvas && logoBox.w > 0) {
+        const wCtx = logoWorkCanvas.getContext("2d");
+        if (wCtx) {
+          const lw = logoBox.w;
+          const lh = logoBox.h;
+          const lcx = lw / 2;
+          const lcy = lh / 2;
+
+          wCtx.globalCompositeOperation = "source-over";
+          wCtx.clearRect(0, 0, lw, lh);
+
+          // Subtle resting silhouette (like Hex Bloom's dim outline cells)
+          wCtx.fillStyle =
+            colorMode === "red"
+              ? "rgba(75, 12, 20, 0.30)"
+              : colorMode === "orange"
+                ? "rgba(85, 32, 8, 0.30)"
+                : "rgba(12, 35, 90, 0.30)";
+          wCtx.fillRect(0, 0, lw, lh);
+
+          if (totalEnergy > 0.01) {
+            // Symmetrical concentric radial gradient blooming from center outward
+            const reachR = Math.max(8, logoBox.maxR * clamp(totalEnergy / 0.82, 0.08, 1.15));
+            const grad = wCtx.createRadialGradient(lcx, lcy, 0, lcx, lcy, reachR);
+            const ei = Math.round(clamp(totalEnergy, 0, 1) * HEX_STEPS);
+            const centerCol = cachedHexTable[ei]?.[0] || targetHex;
+            const midCol =
+              cachedHexTable[ei]?.[Math.round(HEX_STEPS * 0.45)] || targetHex;
+            const outerCol =
+              cachedHexTable[ei]?.[Math.round(HEX_STEPS * 0.8)] || targetHex;
+
+            grad.addColorStop(0, "#FFFFFF");
+            grad.addColorStop(0.22, centerCol);
+            grad.addColorStop(0.6, midCol);
+            grad.addColorStop(0.88, outerCol);
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+
+            wCtx.beginPath();
+            wCtx.arc(lcx, lcy, reachR, 0, Math.PI * 2);
+            wCtx.fillStyle = grad;
+            wCtx.fill();
+          }
+
+          // Mask strictly to the Sathsara Dahana calligraphy
+          wCtx.globalCompositeOperation = "destination-in";
+          wCtx.drawImage(logoMaskCanvas, 0, 0);
+          wCtx.globalCompositeOperation = "source-over";
+
+          ctx.globalAlpha = clamp(0.35 + totalEnergy * 0.65, 0.25, 1);
+          ctx.drawImage(logoWorkCanvas, logoBox.x, logoBox.y);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Symmetrical radial bloom across the logo calligraphy segments (identical formula to Hex Bloom)
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const ei = Math.round(clamp(totalEnergy, 0, 1) * HEX_STEPS);
+
+      for (let i = 0; i < logoSegs.length; i++) {
+        const seg = logoSegs[i];
+        const bloom = clamp(totalEnergy - seg.dist * 0.82, 0, 1);
+
+        if (bloom < 0.01) {
+          if (seg.isEdge) {
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = cachedDimStroke;
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+          }
+          continue;
+        }
+
+        const di = Math.round(clamp(seg.dist, 0, 1) * HEX_STEPS);
+        const col =
+          bloom > 0.72
+            ? logoPlasmaColor(bloom, pH, colorMode)
+            : cachedHexTable[ei]?.[di] || targetHex;
+
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = seg.isEdge
+          ? clamp(bloom * 1.2, 0, 1)
+          : clamp(bloom * 0.85, 0, 0.9);
+        ctx.lineWidth = seg.isEdge ? 0.9 + bloom * 2.2 : 0.7 + bloom * 1.6;
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = 1;
+
+      // Symmetrical radial center bloom glow
+      if (totalEnergy > 0.06) {
+        const glR = 12 + totalEnergy * 48;
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, glR);
+        gr.addColorStop(0, logoPlasmaColor(1, pH, colorMode));
+        gr.addColorStop(
+          0.45,
+          colorMode === "red"
+            ? "rgba(239, 68, 68, 0.32)"
+            : colorMode === "orange"
+              ? "rgba(255, 96, 16, 0.32)"
+              : "rgba(59, 130, 246, 0.32)",
+        );
+        gr.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = totalEnergy * 0.9;
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(cx, cy, glR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    };
+
     // ── RAF loop ──────────────────────────────────────────────────────────────
     const draw = () => {
       const {
@@ -673,6 +1014,17 @@ export default function MusicalVisual({
         drawSupernova(w, h, amp, bassLive, smoothPitchH, stereoPan);
       } else if (d === "grid") {
         drawHexBloom(w, h, amp, bassLive, leftAmp, rightAmp);
+      } else if (d === "logo") {
+        drawSathsaraLogo(
+          w,
+          h,
+          amp,
+          bassLive,
+          smoothPitchH,
+          leftAmp,
+          rightAmp,
+          propsRef.current.logoColor,
+        );
       } else {
         drawPlasmaVeins(w, h, amp, bassLive, pc ?? -1, smoothPitchH, leftAmp, rightAmp);
       }

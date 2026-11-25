@@ -5,6 +5,7 @@ import {
   OPERATOR_DESIGN_TO_STATE,
   STATE_DESIGN_TO_OPERATOR,
   type LightshowDesign,
+  type LogoPlasmaColor,
   type OperatorDesignLabel,
 } from "@/lib/lightshow/types";
 
@@ -29,6 +30,8 @@ interface OperatorControlsProps {
   noiseGate?: number;
   hexBloomColor?: string;
   onHexBloomColorChange?: (color: string) => void;
+  logoColor?: LogoPlasmaColor;
+  onLogoColorChange?: (color: LogoPlasmaColor) => void;
   onDesignChange: (design: LightshowDesign) => void;
   onActiveChange: (active: boolean) => void;
   onManualEnergyChange: (value: number) => void;
@@ -42,12 +45,18 @@ interface OperatorControlsProps {
   onEmergencyStop: () => void;
 }
 
-const DESIGN_OPTIONS: OperatorDesignLabel[] = ["Supernova", "Hex Bloom", "Plasma Veins"];
+const DESIGN_OPTIONS: OperatorDesignLabel[] = [
+  "Supernova",
+  "Hex Bloom",
+  "Plasma Veins",
+  "Sathsara Logo",
+];
 
 const DESIGN_DESCRIPTIONS: Record<OperatorDesignLabel, string> = {
   Supernova: "Core orb detonates shockwave rings on every beat. Debris trails fly outward.",
   "Hex Bloom": "Honeycomb grid blooms from center outward on each beat pulse.",
   "Plasma Veins": "Electric charge travels along branching veins, surging on every beat.",
+  "Sathsara Logo": "Radial plasma energy surges from center outward through the Sathsara Dahana emblem.",
 };
 
 const HEX_BLOOM_PRESETS = [
@@ -119,6 +128,8 @@ export default function OperatorControls({
   noiseGate = 10,
   hexBloomColor = "#FF6010",
   onHexBloomColorChange,
+  logoColor = "blue",
+  onLogoColorChange,
   onDesignChange,
   onActiveChange,
   onManualEnergyChange,
@@ -260,6 +271,82 @@ export default function OperatorControls({
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+              )}
+              {selectedLabel === label && label === "Sathsara Logo" && (
+                <div className="mt-2.5 space-y-2 rounded-lg border border-blue-500/30 bg-blue-950/25 p-3">
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.22em]">
+                    <span className="flex items-center gap-1.5 text-blue-200">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full"
+                        style={{
+                          backgroundColor:
+                            logoColor === "red"
+                              ? "#EF4444"
+                              : logoColor === "orange"
+                                ? "#FF6010"
+                                : "#3B82F6",
+                          boxShadow:
+                            logoColor === "red"
+                              ? "0 0 8px #EF4444"
+                              : logoColor === "orange"
+                                ? "0 0 8px #FF6010"
+                                : "0 0 8px #3B82F6",
+                        }}
+                      />
+                      Logo Plasma Color
+                    </span>
+                    <span className="font-mono text-[10px] font-bold uppercase text-white/90">
+                      {logoColor}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onLogoColorChange?.("blue")}
+                      className={`flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition cursor-pointer ${
+                        logoColor === "blue"
+                          ? "border-blue-400 bg-blue-500/25 text-blue-100 shadow-[0_0_14px_rgba(59,130,246,0.45)]"
+                          : "border-white/15 bg-black/50 text-white/60 hover:border-blue-400/50 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-blue-500"
+                        style={{ boxShadow: "0 0 8px #3B82F6" }}
+                      />
+                      Blue
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onLogoColorChange?.("red")}
+                      className={`flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition cursor-pointer ${
+                        logoColor === "red"
+                          ? "border-red-400 bg-red-500/25 text-red-100 shadow-[0_0_14px_rgba(239,68,68,0.45)]"
+                          : "border-white/15 bg-black/50 text-white/60 hover:border-red-400/50 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                        style={{ boxShadow: "0 0 8px #EF4444" }}
+                      />
+                      Red
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onLogoColorChange?.("orange")}
+                      className={`flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition cursor-pointer ${
+                        logoColor === "orange"
+                          ? "border-orange-400 bg-orange-500/25 text-orange-100 shadow-[0_0_14px_rgba(255,96,16,0.45)]"
+                          : "border-white/15 bg-black/50 text-white/60 hover:border-orange-400/50 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-[#FF6010]"
+                        style={{ boxShadow: "0 0 8px #FF6010" }}
+                      />
+                      Orange
+                    </button>
                   </div>
                 </div>
               )}
