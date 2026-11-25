@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:results-release": "node --test scripts/test-results-release.mjs"
+    "test:results-release": "node --test scripts/test-results-release.mjs",
+    "test:load": "node scripts/load-test-lightshow.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

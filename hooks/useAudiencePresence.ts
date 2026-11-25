@@ -8,7 +8,6 @@ const SESSIONS_PATH = "lightshow/sessions";
 
 export function useAudiencePresence(enabled: boolean) {
   const sessionRef = useRef<ReturnType<typeof ref> | null>(null);
-  const registeredRef = useRef(false);
 
   useEffect(() => {
     if (!enabled) {
@@ -16,26 +15,29 @@ export function useAudiencePresence(enabled: boolean) {
     }
 
     const db = getDb();
-    sessionRef.current = push(ref(db, SESSIONS_PATH));
+    const sessionsListRef = ref(db, SESSIONS_PATH);
     const connectedRef = ref(db, ".info/connected");
 
+    // Listen to Firebase client connection status
     const unsubscribe = onValue(connectedRef, (snapshot) => {
-      if (snapshot.val() !== true || registeredRef.current || !sessionRef.current) {
-        return;
+      // Whenever the connection is active (initial join OR reconnect after network blip)
+      if (snapshot.val() === true) {
+        if (!sessionRef.current) {
+          sessionRef.current = push(sessionsListRef);
+        }
+
+        // Ensure server cleans up session if socket drops or tab closes
+        onDisconnect(sessionRef.current).remove();
+
+        // Register session in Realtime Database
+        void set(sessionRef.current, {
+          joinedAt: Date.now(),
+        });
       }
-
-      registeredRef.current = true;
-
-      void set(sessionRef.current, {
-        joinedAt: Date.now(),
-      });
-
-      onDisconnect(sessionRef.current).remove();
     });
 
     return () => {
       unsubscribe();
-      registeredRef.current = false;
 
       if (sessionRef.current) {
         void remove(sessionRef.current).catch(() => undefined);
